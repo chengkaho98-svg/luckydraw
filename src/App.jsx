@@ -4,22 +4,37 @@ import WinnerModal from './WinnerModal.jsx'
 import Confetti from './Confetti.jsx'
 import SettingsPanel from './SettingsPanel.jsx'
 import { drawByWeight } from './wheel-engine.js'
+import { loadSettings, saveSettings, clearSettings } from './storage.js'
 import './index.css'
 
+/* 預設設定(首次使用 / 重置時用) */
+const DEFAULTS = {
+  giftText: 'iPhone 17,玩具車,頭獎,圖書券,現金,神秘禮盒',
+  players: 30,
+  shares: 3,
+  weights: {},
+  stock: {},
+  history: [],
+  muted: false,
+}
+
 export default function App() {
-  /* ---------- 禮物設定 ---------- */
-  const [giftText, setGiftText] = useState('iPhone 17,玩具車,頭獎,圖書券,現金,神秘禮盒')
-  const [players, setPlayers] = useState(30)
-  const [shares, setShares] = useState(3)
+  /* ---------- 從 localStorage 讀返設定(只做一次,用於初始化) ---------- */
+  const saved = useMemo(() => loadSettings(), [])
+
+  /* ---------- 禮物設定(有儲存值就用儲返嗰啲) ---------- */
+  const [giftText, setGiftText] = useState(saved?.giftText ?? DEFAULTS.giftText)
+  const [players, setPlayers] = useState(saved?.players ?? DEFAULTS.players)
+  const [shares, setShares] = useState(saved?.shares ?? DEFAULTS.shares)
 
   /* ---------- 數量(庫存):未填 = 無限 ---------- */
-  const [stock, setStock] = useState({}) // { 名: 數量 }
+  const [stock, setStock] = useState(saved?.stock ?? DEFAULTS.stock)
   const stockOf = (n) => {
     const v = stock[n]
     return (v == null || v === '' || isNaN(v)) ? Infinity : Math.max(0, Math.floor(v))
   }
 
-  const [weights, setWeights] = useState({})
+  const [weights, setWeights] = useState(saved?.weights ?? DEFAULTS.weights)
   const weightOf = (n) => weights[n] ?? 1
 
   const giftList = useMemo(
@@ -45,12 +60,29 @@ export default function App() {
 
   /* ---------- 抽獎 ---------- */
   const [spinning, setSpinning] = useState(false)
-  const [muted, setMuted] = useState(false)
+  const [muted, setMuted] = useState(saved?.muted ?? DEFAULTS.muted)
   const [winner, setWinner] = useState(null) // { name, ... }
-  const [history, setHistory] = useState([])
+  const [history, setHistory] = useState(saved?.history ?? DEFAULTS.history)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const wheelSpinRef = useRef(null)
+
+  /* ---------- 設定持久化:任何一個儲存欄位變就寫返 localStorage ---------- */
+  useEffect(() => {
+    saveSettings({ giftText, players, shares, weights, stock, history, muted })
+  }, [giftText, players, shares, weights, stock, history, muted])
+
+  /* ---------- 重置回預設 ---------- */
+  const resetSettings = useCallback(() => {
+    setGiftText(DEFAULTS.giftText)
+    setPlayers(DEFAULTS.players)
+    setShares(DEFAULTS.shares)
+    setWeights(DEFAULTS.weights)
+    setStock(DEFAULTS.stock)
+    setHistory(DEFAULTS.history)
+    setMuted(DEFAULTS.muted)
+    clearSettings()
+  }, [])
 
   /* ---------- 全螢幕 ---------- */
   const toggleFullscreen = useCallback(() => {
@@ -103,9 +135,6 @@ export default function App() {
     if (busy) setSpinning(false)
   }, [])
 
-  /* 禮物清單一改,過期嘅庫存記錄無效,但保留返相關名稱避免重設 */
-  useEffect(() => { /* 保持 stock 同 giftText 同步由用家自行處理 */ }, [giftText])
-
   /* ---------- 畫面:全屏輪盤為主,設定收埋入齒輪 ---------- */
   return (
     <div className="stage fullscreen-mode">
@@ -143,7 +172,7 @@ export default function App() {
       >
         {isFullscreen ? (
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M8 3v5a1 1 0 0 1-1 1H2M21 8h-5a1 1 0 0 1-1-1V3M3 16h5a1 1 0 0 1 1 1v5M16 21v-5a1 1 0 0 1 1-1h5" />
+            <path d="M8 3v5a1 1 0 0 1-1 1H2M21 8h-5a1 1 0 0 1-1-1V3M3 16h5a1 1 0 0 1 1 1v5M16 21h3a2 2 0 0 0 2-2v-3" />
           </svg>
         ) : (
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -178,6 +207,7 @@ export default function App() {
         setWeights={setWeights}
         setStock={setStock}
         history={history}
+        onReset={resetSettings}
       />
 
       <WinnerModal

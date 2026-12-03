@@ -9,6 +9,7 @@ export default function SettingsPanel({
   segments, setWeights,
   setStock,
   history,
+  onReset,
 }) {
   /* ESC 關閉 */
   useEffect(() => {
@@ -100,7 +101,15 @@ export default function SettingsPanel({
           </section>
         </div>
 
-        <p className="hint settings-note">💡 輪盤各格均等顯示，實際中獎機率依上方設定計算</p>
+        <div className="settings-foot">
+          <p className="hint settings-note">💡 輪盤各格均等顯示，實際中獎機率依上方設定計算</p>
+          <button
+            className="ghost-btn reset-btn"
+            onClick={() => { if (window.confirm('確定重置全部設定（禮物、機率、數量、紀錄）回預設？')) onReset?.() }}
+          >
+            ♻️ 重置為預設設定
+          </button>
+        </div>
       </div>
     </div>
   )
