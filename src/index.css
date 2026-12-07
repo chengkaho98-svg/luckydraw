@@ -360,8 +360,48 @@ input[type='range'] { accent-color: var(--accent2); width: 100%; }
 .settings-note { padding: 0 22px 16px; margin: 0; }
 .history-list { margin: 0; padding-left: 20px; }
 .history-list li { margin-bottom: 6px; font-size: 0.95rem; }
+.history-list li.hist-consolation { color: #9aa7ba; }
 .hist-time { opacity: 0.55; font-size: 0.82rem; margin-left: 8px; }
+.hist-stats { margin: 0 0 8px; font-size: 0.85rem; opacity: 0.65; font-variant-numeric: tabular-nums; }
 .empty-hint { opacity: 0.55; font-size: 0.9rem; }
+
+/* 多謝參與機率行:同禮物 slider 行睇齊,名要裝得落 4 個字 */
+.thx-row { grid-template-columns: 92px 1fr 58px; }
+.thx-row .w-name { color: #9aa7ba; }
+
+/* 多謝參與開關 switch */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  justify-self: start;
+}
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch .track {
+  width: 46px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(4, 14, 32, 0.55);
+  border: 1px solid var(--card-border);
+  position: relative;
+  transition: background 0.2s, border-color 0.2s;
+  flex-shrink: 0;
+}
+.switch .thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #8fa3c0;
+  transition: left 0.2s, background 0.2s;
+}
+.switch input:checked + .track { background: rgba(79, 142, 247, 0.45); border-color: var(--accent2); }
+.switch input:checked + .track .thumb { left: 24px; background: #ffffff; }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent2); outline-offset: 2px; }
+.switch-text { font-size: 0.9rem; font-weight: 600; opacity: 0.85; }
 
 /* 設定彈窗頁尾:提示 + 重置按鈕 */
 .settings-foot {
@@ -426,6 +466,20 @@ input[type='range'] { accent-color: var(--accent2); width: 100%; }
   cursor: pointer;
 }
 .modal-close:hover { border-color: var(--accent); color: var(--accent); }
+
+/* 多謝參與 modal:灰調、冇金光,慶祝減半 */
+.modal-card.consolation {
+  background: linear-gradient(165deg, #37424f 0%, #252e39 100%);
+  border-color: rgba(160, 175, 195, 0.45);
+}
+.modal-card.consolation .modal-emote { animation: none; opacity: 0.92; }
+.modal-card.consolation .modal-close:hover { border-color: #9fb0c6; color: #c3d0e0; }
+.modal-phrase {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 6px 0 10px;
+  color: #c9d4e4;
+}
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes popIn { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: scale(1); } }
 

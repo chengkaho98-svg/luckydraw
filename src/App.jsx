@@ -16,7 +16,11 @@ const DEFAULTS = {
   stock: {},
   history: [],
   muted: false,
+  thanksChance: 20, // 多謝參與機率(%)
+  thanksEnabled: true, // 多謝參與開關(關閉 = 此格顯示但唔會被抽中)
 }
+
+const THX_NAME = '多謝參與'
 
 export default function App() {
   /* ---------- 從 localStorage 讀返設定(只做一次,用於初始化) ---------- */
@@ -37,26 +41,51 @@ export default function App() {
   const [weights, setWeights] = useState(saved?.weights ?? DEFAULTS.weights)
   const weightOf = (n) => weights[n] ?? 1
 
+  /* ---------- 多謝參與:開關 + 機率(%) ---------- */
+  const [thanksChance, setThanksChance] = useState(saved?.thanksChance ?? DEFAULTS.thanksChance)
+  const [thanksEnabled, setThanksEnabled] = useState(saved?.thanksEnabled ?? DEFAULTS.thanksEnabled)
+
   const giftList = useMemo(
     () => giftText.split(/[\n,，、]+/).map((s) => s.trim()).filter(Boolean),
     [giftText],
   )
 
-  /* ---------- 抽獎輪盤:有存貨先上去 ----------
-     剩 0 份嘅禮物會自動踢出輪盤,機率按返剩低嗰啲重新分配;
-     個別機率(weight slider)照用,除非全線清零。 */
+  /* ---------- 抽獎輪盤:0 存貨嘅禮物保留喺輪盤(機率 0%),
+     只係唔會再抽到;剩餘機率按有存貨嘅重新分配;
+     個別機率(weight slider)照用,除非有存貨嗰啲全線清零。
+
+     多謝參與係獨立機率:每次抽獎 P% 抽出「多謝參與」,其餘 (1-P)%
+     按禮物權重分配 → 換算做輪盤權重 = 禮物總權重 × P/(1-P),
+     禮物之間相對比例不變,settings 顯示嘅 % 就係真實中獎率。
+     (slider 上限 95%,確保禮物永遠有得抽,唔會除零)
+
+     呢一格恒常顯示喺輪盤 — 即使關閉或 0%(weight 0,唔會被抽中,
+     畫面用淺灰表示「唔抽得」);有獎品有存貨先會有實際機率。 */
   const segments = useMemo(() => {
-    const usable = giftList.filter((g) => stockOf(g) > 0)
-    const t = usable.reduce((s, g) => s + weightOf(g), 0)
-    if (t === 0) return usable.map((g) => ({ name: g, weight: 1, pct: 1 / usable.length }))
-    return usable.map((g) => ({
-      name: g,
-      weight: weightOf(g),
-      pct: weightOf(g) / t,
-      remaining: stockOf(g),
-    }))
+    const all = giftList
+    const inStock = all.filter((g) => stockOf(g) > 0)
+    const t = inStock.reduce((s, g) => s + weightOf(g), 0)
+    const base = all.map((g) => {
+      const rem = stockOf(g)
+      if (rem <= 0) return { name: g, weight: 0, pct: 0, remaining: rem } // 已派完:留喺輪盤,機率 0
+      if (t === 0) return { name: g, weight: 1, pct: 1 / inStock.length, remaining: rem }
+      return { name: g, weight: weightOf(g), pct: weightOf(g) / t, remaining: rem }
+    })
+    if (base.length === 0) return base
+    const p = Math.min(0.95, Math.max(0, (thanksChance || 0) / 100))
+    const totalW = base.reduce((s, g) => s + g.weight, 0)
+    const thxActive = thanksEnabled && p > 0 && totalW > 0
+    const thxW = thxActive ? (p / (1 - p)) * totalW : 0
+    const allW = totalW + thxW
+    return [
+      ...base.map((g) => ({ ...g, pct: allW > 0 ? g.weight / allW : 0 })),
+      { name: THX_NAME, weight: thxW, pct: allW > 0 ? thxW / allW : 0, remaining: Infinity, isConsolation: true, active: thxActive },
+    ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [giftList, weights, stock])
+  }, [giftList, weights, stock, thanksChance, thanksEnabled])
+
+  /* 遊戲結束判斷只睇禮物:獎品派晒 = 收爐(多謝參與格唔算數) */
+  const giftSegments = useMemo(() => segments.filter((s) => !s.isConsolation), [segments])
 
   /* ---------- 抽獎 ---------- */
   const [spinning, setSpinning] = useState(false)
@@ -69,8 +98,8 @@ export default function App() {
 
   /* ---------- 設定持久化:任何一個儲存欄位變就寫返 localStorage ---------- */
   useEffect(() => {
-    saveSettings({ giftText, players, shares, weights, stock, history, muted })
-  }, [giftText, players, shares, weights, stock, history, muted])
+    saveSettings({ giftText, players, shares, weights, stock, history, muted, thanksChance, thanksEnabled })
+  }, [giftText, players, shares, weights, stock, history, muted, thanksChance, thanksEnabled])
 
   /* ---------- 重置回預設 ---------- */
   const resetSettings = useCallback(() => {
@@ -81,6 +110,8 @@ export default function App() {
     setStock(DEFAULTS.stock)
     setHistory(DEFAULTS.history)
     setMuted(DEFAULTS.muted)
+    setThanksChance(DEFAULTS.thanksChance)
+    setThanksEnabled(DEFAULTS.thanksEnabled)
     clearSettings()
   }, [])
 
@@ -100,32 +131,36 @@ export default function App() {
   }, [])
 
   const spin = useCallback(() => {
-    if (spinning || segments.length === 0) return
+    if (spinning || segments.length === 0 || !giftSegments.some((s) => s.remaining > 0)) return
     // 先抽 result,再叫輪盤轉去對應格(輪盤畫面均分,落點按真實機率)
     const idx = drawByWeight(segments.map((s) => s.weight))
     setSpinning(true)
     wheelSpinRef.current?.spinTo(idx)
-  }, [spinning, segments])
+  }, [spinning, segments, giftSegments])
 
   const onLanded = useCallback((idx) => {
     setSpinning(false)
     const seg = segments[idx]
     if (seg) {
       // 扣庫存:有數量先扣,扣到 0 輪盤會自動少一格 + 機率重計
-      setStock((st) => {
-        const cur = st[seg.name]
-        if (cur == null || cur === '' || isNaN(cur)) return st // 無限數量唔扣
-        return { ...st, [seg.name]: Math.max(0, Math.floor(cur) - 1) }
-      })
+      // (多謝參與唔係禮物,唔扣)
+      if (!seg.isConsolation) {
+        setStock((st) => {
+          const cur = st[seg.name]
+          if (cur == null || cur === '' || isNaN(cur)) return st // 無限數量唔扣
+          return { ...st, [seg.name]: Math.max(0, Math.floor(cur) - 1) }
+        })
+      }
       setWinner({ ...seg, at: Date.now() })
       setHistory((h) => [
-        { name: seg.name, at: new Date().toLocaleTimeString('zh-HK') },
+        { name: seg.name, at: new Date().toLocaleTimeString('zh-HK'), isConsolation: !!seg.isConsolation },
         ...h,
       ])
     }
   }, [segments])
 
-  const noStockLeft = segments.length === 0
+  const noGifts = giftSegments.length === 0
+  const allGivenOut = giftSegments.length > 0 && !giftSegments.some((s) => s.remaining > 0)
 
   /* ---------- 輪盤手勢(拖轉 / 甩尾)busy 狀態 ---------- */
   const [wheelBusy, setWheelBusy] = useState(false)
@@ -153,10 +188,10 @@ export default function App() {
       <div className="actions floating-actions">
         <button
           className="spin-btn"
-          disabled={spinning || wheelBusy || noStockLeft}
+          disabled={spinning || wheelBusy || noGifts || allGivenOut}
           onClick={spin}
         >
-          {spinning ? '旋轉中…' : noStockLeft ? '禮物已全部送出' : '開 始 抽 獎'}
+          {spinning ? '旋轉中…' : noGifts ? '請先添加禮物' : allGivenOut ? '禮物已全部送出' : '開 始 抽 獎'}
         </button>
         <button className="ghost-btn sound-btn" onClick={() => setMuted((m) => !m)}>
           {muted ? '🔇' : '🔊'}
@@ -207,15 +242,20 @@ export default function App() {
         setWeights={setWeights}
         setStock={setStock}
         history={history}
+        thanksChance={thanksChance}
+        setThanksChance={setThanksChance}
+        thanksEnabled={thanksEnabled}
+        setThanksEnabled={setThanksEnabled}
         onReset={resetSettings}
       />
 
       <WinnerModal
         open={!!winner}
         name={winner?.name}
+        isConsolation={!!winner?.isConsolation}
         onClose={() => setWinner(null)}
       />
-      {winner && <Confetti seed={winner.at} />}
+      {winner && !winner.isConsolation && <Confetti seed={winner.at} />}
     </div>
   )
 }

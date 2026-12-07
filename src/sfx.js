@@ -44,3 +44,23 @@ export function fanfare() {
     o.stop(t + 0.55)
   })
 }
+
+/* 多謝參與:下行三音(G4 → E4 → C4),fanfare 嘅鏡像 — 悲而不傷 */
+export function consolation() {
+  const c = ensureCtx()
+  if (!c) return
+  const notes = [392, 329.63, 261.63]
+  notes.forEach((f, i) => {
+    const o = c.createOscillator()
+    const g = c.createGain()
+    o.type = 'triangle'
+    o.frequency.value = f
+    const t = c.currentTime + i * 0.16
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.09, t + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42)
+    o.connect(g).connect(c.destination)
+    o.start(t)
+    o.stop(t + 0.45)
+  })
+}

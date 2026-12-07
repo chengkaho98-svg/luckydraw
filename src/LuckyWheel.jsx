@@ -1,13 +1,20 @@
 import { useState, useRef, useMemo, useImperativeHandle, forwardRef, useEffect } from 'react'
 import { spinOne, inertialSpin, flingTo, drawByWeight } from './wheel-engine.js'
-import { tick, fanfare } from './sfx.js'
+import { tick, fanfare, consolation } from './sfx.js'
 import logoUrl from './assets/logo_hp.png'
 
-/* 藍白相隔扇形(參考實物相片):白格配深藍字,藍格配白字 */
+/* 藍白相隔扇形(參考實物相片):白格配深藍字,藍格配白字;
+   多謝參與格用灰藍,一眼同獎品分開;
+   關閉 / 0% 時恒常顯示但轉淺灰 = 「唔會抽中」 */
 const BLUE = '#1E5AA8'
 const WHITE = '#F7FAFD'
-const sliceFill = (i) => (i % 2 === 0 ? BLUE : WHITE)
-const sliceTextFill = (i) => (i % 2 === 0 ? '#FFFFFF' : '#123A73')
+const GREY = '#6E7B91'
+const GREY_OFF = '#A9B1BE'
+const sliceFill = (s) => (s.isConsolation ? (s.active ? GREY : GREY_OFF) : s.i % 2 === 0 ? BLUE : WHITE)
+const sliceTextFill = (s) => {
+  if (s.isConsolation) return s.active ? '#FFFFFF' : '#414B5E'
+  return s.i % 2 === 0 ? '#FFFFFF' : '#123A73'
+}
 
 const MIN_FLING_V = 0.15  /* deg/ms — 甩尾速度低於呢個 = 抽獎無效,要再甩啲力 */
 const FLING_MIN_V = 0.05  /* deg/ms — 慢過呢個就完全唔使甩尾 */
@@ -136,6 +143,21 @@ export default forwardRef(function LuckyWheel({ segments, muted, onLanded, onBus
       return
     }
 
+    /* 冇嘢抽得到(獎品派晒 / 多謝參與關閉)→ 純慣性滑行,唔派結果 */
+    const drawable = segments.some((s) => s.weight > 0)
+    if (!drawable) {
+      setFlinging(true)
+      activeAnimRef.current = inertialSpin({
+        startRot: d.rot,
+        velocity: v,
+        n: Math.max(1, slices.length),
+        setRot,
+        onTick: () => { if (!mutedRef.current) tick() },
+        onDone: () => { activeAnimRef.current = null; setFlinging(false) },
+      })
+      return
+    }
+
     /* 甩得夠力 → 正式抽獎:先按真實機率抽中獎格,再減速停低喺該格 */
     const idx = drawByWeight(segments.map((s) => s.weight))
     setFlinging(true)
@@ -151,7 +173,7 @@ export default forwardRef(function LuckyWheel({ segments, muted, onLanded, onBus
         activeAnimRef.current = null
         setFlinging(false)
         setWinAt(idx)
-        if (!mutedRef.current) fanfare()
+        if (!mutedRef.current) (segments[idx]?.isConsolation ? consolation() : fanfare())
         onLanded?.(idx)
       },
     })
@@ -173,7 +195,7 @@ export default forwardRef(function LuckyWheel({ segments, muted, onLanded, onBus
         activeAnimRef.current = null
         setSpinning(false)
         setWinAt(idx)
-        if (!mutedRef.current) fanfare()
+        if (!mutedRef.current) (segments[idx]?.isConsolation ? consolation() : fanfare())
         onLanded?.(idx)
       },
       setRot,
@@ -273,7 +295,7 @@ export default forwardRef(function LuckyWheel({ segments, muted, onLanded, onBus
               <path
                 key={s.i}
                 d={arc(s.a0, s.a1)}
-                fill={sliceFill(s.i)}
+                fill={sliceFill(s)}
                 stroke="#0A1930"
                 strokeWidth="2.5"
                 className={winAt === s.i ? 'slice slice-win' : 'slice'}
@@ -297,7 +319,7 @@ export default forwardRef(function LuckyWheel({ segments, muted, onLanded, onBus
                   dominantBaseline="middle"
                   fontSize="27"
                   fontWeight="700"
-                  fill={sliceTextFill(s.i)}
+                  fill={sliceTextFill(s)}
                   stroke="rgba(10, 25, 48, 0.18)"
                   strokeWidth="0.8"
                   paintOrder="stroke"
