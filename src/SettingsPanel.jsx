@@ -73,9 +73,9 @@ export default function SettingsPanel({
             <p className="hint">💡 每次抽中即扣減一份；數量耗盡的獎品將自動移出輪盤，其餘獎品依原機率重新分配。</p>
           </section>
 
-          {/* 多謝參與 — 恒常顯示喺輪盤,開關決定會唔會被抽中 */}
+          {/* 多謝參與 — 開啟先顯示喺輪盤,關閉 = 完全隱藏 */}
           <section>
-            <h3>🙏 多謝參與 <small className="qty-note">（此格恒常顯示於輪盤）</small></h3>
+            <h3>🙏 多謝參與 <small className="qty-note">（開啟時顯示於輪盤）</small></h3>
             <div className="w-row thx-row">
               <span className="w-name">抽中多謝參與</span>
               <label className="switch">
@@ -104,7 +104,7 @@ export default function SettingsPanel({
                 <p className="hint">💡 每次抽獎有 {thanksChance}% 機率抽出「多謝參與」（不扣禮物數量）；下方各禮物顯示的百分比已按比例調整，就是真實中獎率。設 0% = 此格顯示但不會中。上限 95%，確保獎品永遠有得抽。</p>
               </>
             ) : (
-              <p className="hint">💡 已關閉：「多謝參與」格仍會顯示於輪盤（淺灰色），但不會被抽中；各禮物恢復原機率。</p>
+              <p className="hint">💡 已關閉：「多謝參與」格會從輪盤隱藏，各禮物恢復原機率。</p>
             )}
           </section>
 

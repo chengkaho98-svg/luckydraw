@@ -59,8 +59,8 @@ export default function App() {
      禮物之間相對比例不變,settings 顯示嘅 % 就係真實中獎率。
      (slider 上限 95%,確保禮物永遠有得抽,唔會除零)
 
-     呢一格恒常顯示喺輪盤 — 即使關閉或 0%(weight 0,唔會被抽中,
-     畫面用淺灰表示「唔抽得」);有獎品有存貨先會有實際機率。 */
+     開關關閉 = 成格完全隱藏(輪盤同舊版一樣);
+     開啟但 0% 或冇獎品存貨 = 照顯示淺灰格(weight 0,唔會被抽中)。 */
   const segments = useMemo(() => {
     const all = giftList
     const inStock = all.filter((g) => stockOf(g) > 0)
@@ -71,10 +71,10 @@ export default function App() {
       if (t === 0) return { name: g, weight: 1, pct: 1 / inStock.length, remaining: rem }
       return { name: g, weight: weightOf(g), pct: weightOf(g) / t, remaining: rem }
     })
-    if (base.length === 0) return base
+    if (base.length === 0 || !thanksEnabled) return base
     const p = Math.min(0.95, Math.max(0, (thanksChance || 0) / 100))
     const totalW = base.reduce((s, g) => s + g.weight, 0)
-    const thxActive = thanksEnabled && p > 0 && totalW > 0
+    const thxActive = p > 0 && totalW > 0
     const thxW = thxActive ? (p / (1 - p)) * totalW : 0
     const allW = totalW + thxW
     return [
