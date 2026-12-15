@@ -21,3 +21,8 @@ Thumbs.db
 
 # Playwright artifacts
 .playwright-mcp/
+
+# Electron packaging output + portable data folder
+release/
+build/
+luckydraw-data/
